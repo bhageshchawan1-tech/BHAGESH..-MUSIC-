@@ -7,6 +7,8 @@ import com.example.data.local.BhageshDatabase
 import com.example.data.local.FavoriteTrackEntity
 import com.example.data.local.PlaylistEntity
 import com.example.data.local.PlaylistTrackEntity
+import com.example.data.remote.AudiusTrackDto
+import com.example.data.remote.AudiusUserDto
 import com.example.data.remote.WikimediaExtMetadataDto
 import com.example.data.remote.WikimediaImageInfoDto
 import com.example.data.remote.WikimediaMetaValueDto
@@ -172,5 +174,25 @@ class BhageshDomainAndDbTest {
           ),
       )
     assertEquals(null, imagePage.toTrack())
+  }
+
+  @Test
+  fun `audius dto handles nullable api fields safely`() {
+    val dto =
+      AudiusTrackDto(
+        id = "track_99",
+        title = "Banjara Dawn",
+        duration = 123.5,
+        genre = null,
+        user = AudiusUserDto(id = null, name = null, handle = null),
+        playCount = null,
+        isStreamable = true,
+      )
+    val track = dto.toTrack("https://api.audius.co/")
+    assertNotNull(track)
+    assertEquals("audius_track_99", track?.id)
+    assertEquals("Independent Artist", track?.artist)
+    assertEquals(123_500L, track?.durationMs)
+    assertEquals(0L, track?.playCount)
   }
 }

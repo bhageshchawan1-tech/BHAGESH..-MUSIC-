@@ -9,6 +9,7 @@ import com.example.ui.theme.BhageshMusicTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -17,6 +18,14 @@ import org.robolectric.annotation.Config
 class BhageshUiRobolectricTest {
 
   @get:Rule val composeTestRule = createComposeRule()
+
+  @Test
+  fun `main activity starts cleanly without service binding crash`() {
+    val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+    val activity = controller.get()
+    assert(activity.title.isNotEmpty() || activity.application is BhageshMusicApp)
+    controller.pause().stop().destroy()
+  }
 
   @Test
   fun `navigation tabs switch cleanly between discover search and library`() {

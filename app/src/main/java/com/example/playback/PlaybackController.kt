@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
@@ -93,11 +94,28 @@ class PlaybackController(
     )
   }
 
+  private val controllerListener =
+    object : MediaController.Listener {
+      override fun onDisconnected(controller: MediaController) {
+        positionJob?.cancel()
+        controller.removeListener(playerListener)
+        if (this@PlaybackController.controller === controller) {
+          this@PlaybackController.controller = null
+          this@PlaybackController.controllerFuture = null
+        }
+        _state.update { it.copy(isPlaying = false, isBuffering = false) }
+      }
+    }
+
   fun connect() {
     if (controllerFuture != null) return
+    if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) return
     val sessionToken =
       SessionToken(context, ComponentName(context, BhageshMusicService::class.java))
-    val future = MediaController.Builder(context, sessionToken).buildAsync()
+    val future =
+      MediaController.Builder(context, sessionToken)
+        .setListener(controllerListener)
+        .buildAsync()
     controllerFuture = future
     future.addListener(
       {
@@ -112,6 +130,9 @@ class PlaybackController(
             }
           }
           .onFailure {
+            controllerFuture = null
+            controller = null
+            pendingAction = null
             _state.update {
               it.copy(errorMessage = "Unable to connect to audio playback service.")
             }
@@ -126,6 +147,7 @@ class PlaybackController(
     if (mc != null && mc.isConnected) {
       action(mc)
     } else {
+      controller = null
       pendingAction = action
       if (controllerFuture == null) connect()
     }

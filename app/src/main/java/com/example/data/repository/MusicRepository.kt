@@ -44,7 +44,7 @@ class MusicRepository(
       cachedAudiusHost?.let { return@withLock it }
       val resolved =
         runCatching {
-            audiusApi.getDiscoveryNodes().data.firstOrNull { it.startsWith("https://") }
+            audiusApi.getDiscoveryNodes().data.orEmpty().firstOrNull { it.startsWith("https://") }
           }
           .getOrNull() ?: "https://api.audius.co"
       cachedAudiusHost = resolved
@@ -75,7 +75,7 @@ class MusicRepository(
             )
           }
         val activeHost = cachedAudiusHost ?: "https://api.audius.co"
-        val tracks = response.data.mapNotNull { it.toTrack(activeHost) }
+        val tracks = response.data.orEmpty().mapNotNull { it.toTrack(activeHost) }.distinctBy { it.id }
         if (tracks.isEmpty() && normalizedGenre == null) {
           fetchArchiveFeaturedTracks().getOrThrow()
         } else {
@@ -91,26 +91,29 @@ class MusicRepository(
         val docs = archiveApi.searchOpenAudio(query = query, rows = 8).response?.docs.orEmpty()
         coroutineScope {
           docs
-            .map { doc ->
+            .mapNotNull { doc ->
+              val id = doc.identifier?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
               async {
                 runCatching {
-                    val meta = archiveApi.getItemMetadata(doc.identifier)
+                    val meta = archiveApi.getItemMetadata(id)
                     val mp3File =
-                      meta.files.firstOrNull { file ->
-                        file.name.endsWith(".mp3", ignoreCase = true) &&
-                          !file.name.contains("_64kb", ignoreCase = true)
+                      meta.files.orEmpty().firstOrNull { file ->
+                        val name = file.name.orEmpty()
+                        name.endsWith(".mp3", ignoreCase = true) &&
+                          !name.contains("_64kb", ignoreCase = true)
                       }
-                    if (mp3File != null) {
+                    val mp3Name = mp3File?.name?.takeIf { it.isNotBlank() }
+                    if (mp3File != null && mp3Name != null) {
                       val encodedName =
-                        URLEncoder.encode(mp3File.name, "UTF-8").replace("+", "%20")
+                        URLEncoder.encode(mp3Name, "UTF-8").replace("+", "%20")
                       Track(
-                        id = "archive_${doc.identifier}",
+                        id = "archive_$id",
                         title = doc.resolvedTitle(),
                         artist = doc.resolvedArtist(),
                         album = doc.resolvedAlbum(),
                         durationMs = mp3File.durationMs(),
-                        streamUri = "https://archive.org/download/${doc.identifier}/$encodedName",
-                        artworkUri = "https://archive.org/services/img/${doc.identifier}",
+                        streamUri = "https://archive.org/download/$id/$encodedName",
+                        artworkUri = "https://archive.org/services/img/$id",
                         genre = "Open Archive",
                         source = TrackSource.ONLINE_ARCHIVE,
                       )
@@ -123,6 +126,7 @@ class MusicRepository(
             }
             .awaitAll()
             .filterNotNull()
+            .distinctBy { it.id }
         }
       }
     }
@@ -169,6 +173,7 @@ class MusicRepository(
               audiusApi
                 .searchTracks(url = "$host/v1/tracks/search", query = "Banjara", limit = 15)
                 .data
+                .orEmpty()
                 .mapNotNull { it.toTrack(host) }
             }.getOrDefault(emptyList())
           }
@@ -185,27 +190,32 @@ class MusicRepository(
                   ?.docs
                   .orEmpty()
               docs
-                .map { doc ->
+                .mapNotNull { doc ->
+                  val id = doc.identifier?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                   async {
                     runCatching {
-                        val meta = archiveApi.getItemMetadata(doc.identifier)
+                        val meta = archiveApi.getItemMetadata(id)
                         val mp3File =
-                          meta.files.firstOrNull { it.name.endsWith(".mp3", ignoreCase = true) }
-                        mp3File?.let {
+                          meta.files.orEmpty().firstOrNull {
+                            it.name.orEmpty().endsWith(".mp3", ignoreCase = true)
+                          }
+                        val mp3Name = mp3File?.name?.takeIf { it.isNotBlank() }
+                        if (mp3File != null && mp3Name != null) {
                           val encodedName =
-                            URLEncoder.encode(it.name, "UTF-8").replace("+", "%20")
+                            URLEncoder.encode(mp3Name, "UTF-8").replace("+", "%20")
                           Track(
-                            id = "archive_${doc.identifier}",
+                            id = "archive_$id",
                             title = doc.resolvedTitle(),
                             artist = doc.resolvedArtist(),
                             album = doc.resolvedAlbum(),
-                            durationMs = it.durationMs(),
-                            streamUri =
-                              "https://archive.org/download/${doc.identifier}/$encodedName",
-                            artworkUri = "https://archive.org/services/img/${doc.identifier}",
+                            durationMs = mp3File.durationMs(),
+                            streamUri = "https://archive.org/download/$id/$encodedName",
+                            artworkUri = "https://archive.org/services/img/$id",
                             genre = "Banjara / Open Archive",
                             source = TrackSource.ONLINE_ARCHIVE,
                           )
+                        } else {
+                          null
                         }
                       }
                       .getOrNull()
@@ -221,6 +231,7 @@ class MusicRepository(
             audiusBanjaraDeferred.await() +
             archiveBanjaraDeferred.await())
             .distinctBy { it.streamUri }
+            .distinctBy { it.id }
         }
       }
     }
@@ -254,6 +265,7 @@ class MusicRepository(
             audiusApi
               .searchTracks(url = "$host/v1/tracks/search", query = trimmed)
               .data
+              .orEmpty()
               .mapNotNull { it.toTrack(host) }
           }
         }
@@ -271,27 +283,32 @@ class MusicRepository(
                 ?.docs
                 .orEmpty()
             docs
-              .map { doc ->
+              .mapNotNull { doc ->
+                val id = doc.identifier?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 async {
                   runCatching {
-                      val meta = archiveApi.getItemMetadata(doc.identifier)
+                      val meta = archiveApi.getItemMetadata(id)
                       val mp3File =
-                        meta.files.firstOrNull { it.name.endsWith(".mp3", ignoreCase = true) }
-                      mp3File?.let {
+                        meta.files.orEmpty().firstOrNull {
+                          it.name.orEmpty().endsWith(".mp3", ignoreCase = true)
+                        }
+                      val mp3Name = mp3File?.name?.takeIf { it.isNotBlank() }
+                      if (mp3File != null && mp3Name != null) {
                         val encodedName =
-                          URLEncoder.encode(it.name, "UTF-8").replace("+", "%20")
+                          URLEncoder.encode(mp3Name, "UTF-8").replace("+", "%20")
                         Track(
-                          id = "archive_${doc.identifier}",
+                          id = "archive_$id",
                           title = doc.resolvedTitle(),
                           artist = doc.resolvedArtist(),
                           album = doc.resolvedAlbum(),
-                          durationMs = it.durationMs(),
-                          streamUri =
-                            "https://archive.org/download/${doc.identifier}/$encodedName",
-                          artworkUri = "https://archive.org/services/img/${doc.identifier}",
+                          durationMs = mp3File.durationMs(),
+                          streamUri = "https://archive.org/download/$id/$encodedName",
+                          artworkUri = "https://archive.org/services/img/$id",
                           genre = "Open Archive",
                           source = TrackSource.ONLINE_ARCHIVE,
                         )
+                      } else {
+                        null
                       }
                     }
                     .getOrNull()
@@ -314,7 +331,7 @@ class MusicRepository(
           }
         }
 
-        val localMatches = localDeferred.await()
+        val localMatches = localDeferred.await().distinctBy { it.id }
         val audiusResult = audiusDeferred.await()
         val archiveResult = archiveDeferred.await()
         val wikimediaResult = wikimediaDeferred.await()
@@ -324,6 +341,7 @@ class MusicRepository(
             wikimediaResult.getOrDefault(emptyList()) +
             archiveResult.getOrDefault(emptyList()))
             .distinctBy { it.streamUri }
+            .distinctBy { it.id }
 
         val combined = onlineMatches + localMatches
         val artists = buildArtistSummaries(combined)
@@ -461,8 +479,8 @@ class MusicRepository(
         .map { (_, items) ->
           val first = items.first()
           AlbumSummary(
-            name = first.album,
-            artist = first.artist,
+            name = first.album.trim(),
+            artist = first.artist.trim(),
             trackCount = items.size,
             artworkUri = items.firstOrNull { !it.artworkUri.isNullOrBlank() }?.artworkUri,
             tracks = items,

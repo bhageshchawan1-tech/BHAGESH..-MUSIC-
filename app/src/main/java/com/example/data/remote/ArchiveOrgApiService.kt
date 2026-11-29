@@ -9,16 +9,16 @@ import retrofit2.http.Query
 data class ArchiveSearchResponse(val response: ArchiveDocsContainer? = null)
 
 @JsonClass(generateAdapter = true)
-data class ArchiveDocsContainer(val docs: List<ArchiveDocDto> = emptyList())
+data class ArchiveDocsContainer(val docs: List<ArchiveDocDto>? = null)
 
 @JsonClass(generateAdapter = true)
 data class ArchiveDocDto(
-  val identifier: String = "",
+  val identifier: String? = null,
   val title: Any? = null,
   val creator: Any? = null,
   val album: Any? = null,
 ) {
-  fun resolvedTitle(): String = extractString(title).ifBlank { identifier }
+  fun resolvedTitle(): String = extractString(title).ifBlank { identifier.orEmpty() }
 
   fun resolvedArtist(): String = extractString(creator).ifBlank { "Open Audio Archive" }
 
@@ -33,11 +33,11 @@ data class ArchiveDocDto(
 }
 
 @JsonClass(generateAdapter = true)
-data class ArchiveMetadataResponse(val files: List<ArchiveFileDto> = emptyList())
+data class ArchiveMetadataResponse(val files: List<ArchiveFileDto>? = null)
 
 @JsonClass(generateAdapter = true)
 data class ArchiveFileDto(
-  val name: String = "",
+  val name: String? = null,
   val format: String? = null,
   val length: String? = null,
 ) {

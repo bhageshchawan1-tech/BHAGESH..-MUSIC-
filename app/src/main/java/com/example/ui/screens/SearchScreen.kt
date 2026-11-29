@@ -236,7 +236,7 @@ fun SearchScreen(
             }
             items(
               items = if (activeFilter == SearchFilter.ALL) albums.take(4) else albums,
-              key = { "album_${it.name}_${it.artist}" },
+              key = { "album_${it.name}::${it.artist}" },
             ) { album ->
               ArtistOrAlbumCard(
                 title = album.name,

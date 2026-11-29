@@ -6,10 +6,10 @@ import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
 @JsonClass(generateAdapter = true)
-data class AudiusDiscoveryResponse(val data: List<String> = emptyList())
+data class AudiusDiscoveryResponse(val data: List<String>? = null)
 
 @JsonClass(generateAdapter = true)
-data class AudiusTracksResponse(val data: List<AudiusTrackDto> = emptyList())
+data class AudiusTracksResponse(val data: List<AudiusTrackDto>? = null)
 
 @JsonClass(generateAdapter = true)
 data class AudiusArtworkDto(
@@ -22,38 +22,41 @@ data class AudiusArtworkDto(
 
 @JsonClass(generateAdapter = true)
 data class AudiusUserDto(
-  val id: String = "",
-  val name: String = "Independent Artist",
-  val handle: String = "",
+  val id: String? = null,
+  val name: String? = null,
+  val handle: String? = null,
   @Json(name = "profile_picture") val profilePicture: AudiusArtworkDto? = null,
 )
 
 @JsonClass(generateAdapter = true)
 data class AudiusTrackDto(
-  val id: String = "",
-  val title: String = "",
-  val duration: Long = 0L,
+  val id: String? = null,
+  val title: String? = null,
+  val duration: Double? = null,
   val genre: String? = null,
   val mood: String? = null,
   val artwork: AudiusArtworkDto? = null,
   val user: AudiusUserDto? = null,
-  @Json(name = "play_count") val playCount: Long = 0L,
+  @Json(name = "play_count") val playCount: Long? = null,
   @Json(name = "is_streamable") val isStreamable: Boolean? = true,
 ) {
   fun toTrack(baseHost: String): Track? {
-    if (id.isBlank() || title.isBlank() || isStreamable == false) return null
+    val safeId = id?.trim().orEmpty()
+    val safeTitle = title?.trim().orEmpty()
+    if (safeId.isBlank() || safeTitle.isBlank() || isStreamable == false) return null
     val normalizedHost = baseHost.trimEnd('/')
+    val durationSec = (duration ?: 0.0).coerceAtLeast(0.0)
     return Track(
-      id = "audius_$id",
-      title = title.trim(),
+      id = "audius_$safeId",
+      title = safeTitle,
       artist = user?.name?.takeIf { it.isNotBlank() } ?: "Independent Artist",
       album = genre?.takeIf { it.isNotBlank() } ?: "Audius Singles",
-      durationMs = (duration.coerceAtLeast(0L)) * 1000L,
-      streamUri = "$normalizedHost/v1/tracks/$id/stream?app_name=BHAGESH_MUSIC",
+      durationMs = (durationSec * 1000.0).toLong(),
+      streamUri = "$normalizedHost/v1/tracks/$safeId/stream?app_name=BHAGESH_MUSIC",
       artworkUri = artwork?.bestUrl() ?: user?.profilePicture?.bestUrl(),
       genre = genre,
       source = TrackSource.ONLINE_AUDIUS,
-      playCount = playCount,
+      playCount = playCount ?: 0L,
     )
   }
 }

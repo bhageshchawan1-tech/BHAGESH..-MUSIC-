@@ -411,7 +411,7 @@ fun LibraryScreen(
               )
             }
           } else {
-            items(libraryState.localAlbums, key = { "${it.name}_${it.artist}" }) { album ->
+            items(libraryState.localAlbums, key = { "${it.name}::${it.artist}" }) { album ->
               ArtistOrAlbumCard(
                 title = album.name,
                 subtitle = "${album.artist} • ${album.trackCount} songs",
