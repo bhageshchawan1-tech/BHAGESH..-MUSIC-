@@ -1,6 +1,6 @@
 name: Build BHAGESH MUSIC APK
 
-on:
+"on":
   push:
     branches:
       - '**'
