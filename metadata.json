@@ -1,0 +1,6 @@
+{
+  "name": "BHAGESH MUSIC",
+  "description": "Premium dark-themed Android music player supporting legal online streaming, offline device storage playback, playlists, favorites, and background Media3 controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

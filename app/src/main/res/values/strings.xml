@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">BHAGESH MUSIC</string>
+    <string name="playback_channel_name">Music Playback</string>
+    <string name="playback_channel_description">Controls for currently playing music</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_library">Library</string>
+    <string name="error_playback_generic">Unable to play this track. Please try another song.</string>
+</resources>
